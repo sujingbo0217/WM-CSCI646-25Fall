@@ -54,6 +54,7 @@ def train(dataset: str, model_use: str, num_classes: int, epochs: int = 10, batc
 
     train_loss, train_acc = [], []
     eval_loss, eval_acc = [], []
+    precisions, recalls, f1s = [], [], []
 
     for epoch in range(epochs):
 
@@ -131,6 +132,10 @@ def train(dataset: str, model_use: str, num_classes: int, epochs: int = 10, batc
 
         eval_loss.append(epoch_eval_loss)
         eval_acc.append(epoch_eval_acc)
+
+        precisions.append(precision)
+        recalls.append(recall)
+        f1s.append(f1)
                 
     torch.save(model.state_dict(), ckpt_path)
     
@@ -140,6 +145,9 @@ def train(dataset: str, model_use: str, num_classes: int, epochs: int = 10, batc
             "train_acc": train_acc,
             "eval_loss": eval_loss,
             "eval_acc": eval_acc,
+            "precision": precisions,
+            "recall": recalls,
+            "f1_score": f1s,
         }, f)
 
     # Plot
@@ -220,6 +228,7 @@ def train_ddp(rank: int, world_size: int, dataset: str, model_use: str, num_clas
 
     train_loss, train_acc = [], []
     eval_loss, eval_acc = [], []
+    precisions, recalls, f1s = [], [], []
 
     for epoch in range(epochs):
         # Train
@@ -281,9 +290,31 @@ def train_ddp(rank: int, world_size: int, dataset: str, model_use: str, num_clas
         epoch_eval_acc /= len(test_loader)
 
         if rank == 0:
-            print(f"Evaluation Loss: {epoch_eval_loss:.6f}\tEvaluation Acc: {epoch_eval_acc:.6f}")
+            # collect predictions and labels to compute precision/recall/f1
+            # Note: test_loader here is run on rank 0; this assumes evaluation dataset
+            # is available to rank 0 as intended by the data loader setup.
+            # Re-run evaluation to collect preds/labels for metrics
+            all_preds = []
+            all_labels = []
+            with torch.no_grad():
+                for x, y in test_loader:
+                    x, y = x.to(rank), y.to(rank)
+                    y_pred = model(x)
+                    preds = torch.argmax(y_pred, dim=1)
+                    all_preds.extend(preds.cpu().numpy())
+                    all_labels.extend(y.cpu().numpy())
+
+            recall = recall_score(all_labels, all_preds, average="weighted")
+            precision = precision_score(all_labels, all_preds, average="weighted")
+            f1 = f1_score(all_labels, all_preds, average="weighted")
+
+            print(f"Evaluation Loss: {epoch_eval_loss:.6f}\tEvaluation Acc: {epoch_eval_acc:.6f}\tPrecision: {precision:.4f}\tRecall: {recall:.4f}\tF1: {f1:.4f}")
             eval_loss.append(epoch_eval_loss)
             eval_acc.append(epoch_eval_acc)
+
+            precisions.append(precision)
+            recalls.append(recall)
+            f1s.append(f1)
                 
 
     if rank == 0:
@@ -294,7 +325,10 @@ def train_ddp(rank: int, world_size: int, dataset: str, model_use: str, num_clas
                 "train_loss": train_loss,
                 "train_acc": train_acc,
                 "eval_loss": eval_loss,
-                "eval_acc": eval_acc
+                "eval_acc": eval_acc,
+                "precision": precisions,
+                "recall": recalls,
+                "f1_score": f1s,
             }, f)
 
         # Plot

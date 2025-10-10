@@ -56,16 +56,16 @@ class CNN(nn.Module):
         self.fc1 = nn.Linear(128*4*4, 128)
         self.fc2 = nn.Linear(128, num_classes)
 
-        # Xavier initialization
-        # for m in self.modules():
-        #     if isinstance(m, nn.Conv2d) or isinstance(m, nn.Linear):
-        #         nn.init.xavier_uniform_(m.weight)
-        #         if m.bias is not None:
-        #             nn.init.zeros_(m.bias)
-
-        # Kaiming initialization
+        # Xavier initialization for convolutional layers
         for m in self.modules():
-            if isinstance(m, nn.Conv2d) or isinstance(m, nn.Linear):
+            if isinstance(m, nn.Conv2d):
+                nn.init.xavier_uniform_(m.weight)
+                if m.bias is not None:
+                    nn.init.zeros_(m.bias)
+
+        # Kaiming initialization for fully connected layers
+        for m in self.modules():
+            if isinstance(m, nn.Linear):
                 nn.init.kaiming_uniform_(m.weight, nonlinearity='relu')
                 if m.bias is not None:
                     nn.init.zeros_(m.bias)

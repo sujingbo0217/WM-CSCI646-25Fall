@@ -8,13 +8,8 @@ class ResNet18(nn.Module):
         self.network = resnet18(pretrained=False)
         self.network.fc = nn.Linear(self.network.fc.in_features, num_classes)
 
-        # Xavier initialization for the final layer
-        # nn.init.xavier_uniform_(self.network.fc.weight)
-        # if self.network.fc.bias is not None:
-        #     nn.init.zeros_(self.network.fc.bias)
-
         # Kaiming initialization
-        nn.init.kaiming_uniform_(self.network.fc.weight, nonlinearity='relu')
+        nn.init.kaiming_normal_(self.network.fc.weight, mode='fan_out', nonlinearity='relu')
         if self.network.fc.bias is not None:
             nn.init.zeros_(self.network.fc.bias)
 
@@ -29,13 +24,8 @@ class ResNet34(nn.Module):
         self.network = resnet34(pretrained=False)
         self.network.fc = nn.Linear(self.network.fc.in_features, num_classes)
 
-        # Xavier initialization for the final layer
-        # nn.init.xavier_uniform_(self.network.fc.weight)
-        # if self.network.fc.bias is not None:
-        #     nn.init.zeros_(self.network.fc.bias)
-
         # Kaiming initialization
-        nn.init.kaiming_uniform_(self.network.fc.weight, nonlinearity='relu')
+        nn.init.kaiming_normal_(self.network.fc.weight, mode='fan_out', nonlinearity='relu')
         if self.network.fc.bias is not None:
             nn.init.zeros_(self.network.fc.bias)
 
@@ -50,13 +40,8 @@ class ResNet50(nn.Module):
         self.network = resnet50(pretrained=False, )
         self.network.fc = nn.Linear(self.network.fc.in_features, num_classes)
 
-        # Xavier initialization for the final layer
-        # nn.init.xavier_uniform_(self.network.fc.weight)
-        # if self.network.fc.bias is not None:
-        #     nn.init.zeros_(self.network.fc.bias)
-
         # Kaiming initialization
-        nn.init.kaiming_uniform_(self.network.fc.weight, nonlinearity='relu')
+        nn.init.kaiming_normal_(self.network.fc.weight, mode='fan_out', nonlinearity='relu')
         if self.network.fc.bias is not None:
             nn.init.zeros_(self.network.fc.bias)
 
@@ -123,33 +108,36 @@ class ResNet(nn.Module):
         )
 
         self.conv5 = nn.Sequential(
-            nn.Conv2d(512, 1028, kernel_size=kernel_size, padding=1, stride=1),
-            nn.BatchNorm2d(1028),
+            nn.Conv2d(512, 1024, kernel_size=kernel_size, padding=1, stride=1),
+            nn.BatchNorm2d(1024),
             nn.ReLU(),
             nn.MaxPool2d(kernel_size=pooling_size, stride=2),
         )
 
         self.res3 = nn.Sequential(
-            nn.Conv2d(1028, 1028, kernel_size=kernel_size, padding=1, stride=1),
-            nn.BatchNorm2d(1028),
+            nn.Conv2d(1024, 1024, kernel_size=kernel_size, padding=1, stride=1),
+            nn.BatchNorm2d(1024),
             nn.ReLU(),
-            nn.Conv2d(1028, 1028, kernel_size=kernel_size, padding=1, stride=1),
-            nn.BatchNorm2d(1028),
+            nn.Conv2d(1024, 1024, kernel_size=kernel_size, padding=1, stride=1),
+            nn.BatchNorm2d(1024),
             nn.ReLU(),
         )
 
         self.classifier = nn.Sequential(
             nn.MaxPool2d(kernel_size=pooling_size, ),
             nn.Flatten(),
-            nn.Linear(1028, num_classes),
+            nn.Linear(1024, num_classes),
         )
 
         # Kaiming initialization
-        # for m in self.modules():
-        #     if isinstance(m, nn.Conv2d) or isinstance(m, nn.Linear):
-        #         nn.init.kaiming_uniform_(m.weight, nonlinearity='relu')
-        #         if m.bias is not None:
-        #             nn.init.zeros_(m.bias)
+        for m in self.modules():
+            if isinstance(m, nn.Conv2d) or isinstance(m, nn.Linear):
+                nn.init.kaiming_normal_(m.weight, mode='fan_out', nonlinearity='relu')
+                if m.bias is not None:
+                    nn.init.zeros_(m.bias)
+            elif isinstance(m, nn.BatchNorm2d):
+                nn.init.constant_(m.weight, 1)
+                nn.init.constant_(m.bias, 0)
 
     def forward(self, x):
         x = self.conv1(x)
